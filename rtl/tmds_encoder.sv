@@ -10,8 +10,29 @@ module tmds_encoder (
     logic [5:0] running_disparity, balance;
     logic [8:0] qm; // intermediate value for TMDS
     logic [3:0] ones_d, ones_qm;
-    logic [1:0] pair0, pair1, pair2, pair3; // sum pairs for ones_d
-    logic [1:0] qmp0, qmp1, qmp2, qmp3; // sum pairs for qm
+
+    always_comb begin
+        ones_d = data[0] + data[1] + data[2] + data[3] + data[4] + data[5] + data[6] + data[7];
+        qm[0] = data[0]; // always set
+        // stage 1: generate qm
+        if (ones_d > 4'd4 || (ones_d == 4'd4 && data[0] == 0)) begin
+            for (int i = 1; i <= 7; i++) {
+                qm[i] = ~(data[i] ^ qm[i - 1]);
+            }
+            qm[8] = 1'b0;
+        end
+        else begin
+            for (int i = 1; i <= 7; i++) {
+                qm[i] = (data[i] ^ qm[i - 1]);
+            }
+            qm[8] = 1'b1;
+        end
+
+        // count ones in qm
+        ones_qm = qm[0] + qm[1] + qm[2] + qm[3] + qm[4] + qm[5] + qm[6] + qm[7];
+        balance = (ones_qm * 2) - 8;
+    end
+
 
     always_ff @(posedge pixclk, negedge reset) begin
         if (~reset) begin 
@@ -28,44 +49,6 @@ module tmds_encoder (
         end
 
         else begin
-            // count ones in data
-            pair0 <= data[0] + data[1];
-            pair1 <= data[2] + data[3];
-            pair2 <= data[4] + data[5];
-            pair3 <= data[6] + data[7];
-            ones_d <= pair0 + pair1 + pair2 + pair3;
-
-            qm[0] = data[0]; // always set
-            // stage 1: generate qm
-            if (ones_d > 4'd4 || (ones_d == 4'd4 && data[0] == 0)) begin
-                qm[1] <= ~(d[1] ^ qm[0]);
-                qm[2] <= ~(d[2] ^ qm[1]);
-                qm[3] <= ~(d[3] ^ qm[2]);
-                qm[4] <= ~(d[4] ^ qm[3]);
-                qm[5] <= ~(d[5] ^ qm[4]);
-                qm[6] <= ~(d[6] ^ qm[5]);
-                qm[7] <= ~(d[7] ^ qm[6]);
-                qm[8] <= 1'b0;
-            end
-            else begin
-                qm[1] <= (d[1] ^ qm[0]);
-                qm[2] <= (d[2] ^ qm[1]);
-                qm[3] <= (d[3] ^ qm[2]);
-                qm[4] <= (d[4] ^ qm[3]);
-                qm[5] <= (d[5] ^ qm[4]);
-                qm[6] <= (d[6] ^ qm[5]);
-                qm[7] <= (d[7] ^ qm[6]);
-                qm[8] <= 1'b1;
-            end
-
-            // count ones in qm
-            qmp0 <= qm[0] + qm[1];
-            qmp1 <= qm[2] + qm[3];
-            qmp2 <= qm[4] + qm[5];
-            qmp3 <= qm[6] + qm[7];
-            ones_qm <= qmp0 + qmp1 + qmp2 + qmp3;
-            balance <= (ones_qm*2) - 8;
-
             // stage 2: decided whether to invert data
             if (balance == 1'b0 || running_disparity == 1'b0) begin
                 if (qm[8] == 1'b1)
