@@ -11,12 +11,10 @@ module video_timing (
         if (~reset) begin
             x <= 1'b0;
             y <= 1'b0;
-            hsync <= 1'b1;
-            vsync <= 1'b1;
         end
         else begin
             if (x >= 10'd799) begin // if x is at end of line 
-                x = 10'b0; // zero out x
+                x <= 10'b0; // zero out x
                 if (y >= 10'd524) begin // if y is also at end of frame
                     y <= 10'b0; // zero out y
                 end
